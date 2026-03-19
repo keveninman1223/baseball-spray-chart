@@ -1,0 +1,1415 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Baseball Spray Chart Tool</title>
+  <style>
+    :root {
+      --bg-1: #f5f1e8;
+      --bg-2: #e7efe7;
+      --card: #fffdf8;
+      --ink: #1f2937;
+      --muted: #6b7280;
+      --line: #d1d5db;
+      --accent: #2f855a;
+      --gb: #16a34a;
+      --ld: #dc2626;
+      --fb: #2563eb;
+      --pu: #eab308;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: "Trebuchet MS", "Segoe UI", sans-serif;
+      color: var(--ink);
+      background: radial-gradient(circle at top left, var(--bg-2), var(--bg-1) 55%);
+      min-height: 100vh;
+      padding: 24px;
+    }
+
+    .app {
+      max-width: 1100px;
+      margin: 0 auto;
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      box-shadow: 0 14px 40px rgba(0, 0, 0, 0.08);
+      overflow: hidden;
+    }
+
+    .header {
+      padding: 16px 20px;
+      border-bottom: 1px solid var(--line);
+      background: linear-gradient(90deg, #f8fafc, #fdf6ec);
+    }
+
+    .header h1 {
+      margin: 0;
+      font-size: 1.2rem;
+      letter-spacing: 0.3px;
+    }
+
+    .section {
+      padding: 16px 20px;
+      border-bottom: 1px solid var(--line);
+    }
+
+    .section h2 {
+      margin: 0 0 10px;
+      font-size: 1rem;
+      letter-spacing: 0.2px;
+    }
+
+    .controls-grid {
+      display: grid;
+      gap: 12px;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    }
+
+    .controls-grid--narrow {
+      grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+    }
+
+    label {
+      display: block;
+      font-size: 0.82rem;
+      color: var(--muted);
+      margin-bottom: 6px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.4px;
+    }
+
+    select, input, button {
+      width: 100%;
+      padding: 10px 12px;
+      border: 1px solid #cbd5e1;
+      border-radius: 10px;
+      font-size: 0.95rem;
+      font-family: inherit;
+      background: #fff;
+      color: var(--ink);
+    }
+
+    button {
+      cursor: pointer;
+      background: #f8fafc;
+      transition: transform 0.05s ease, background 0.2s ease;
+      font-weight: 700;
+    }
+
+    button:hover { background: #eef2f7; }
+    button:active { transform: translateY(1px); }
+    button:disabled { cursor: not-allowed; opacity: 0.55; }
+
+    .inline-row {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 8px;
+      align-items: end;
+    }
+
+    .player-list {
+      margin: 10px 0 0;
+      padding-left: 18px;
+      color: var(--muted);
+      font-size: 0.9rem;
+    }
+
+    .player-list li { margin: 2px 0; }
+
+    .filters-row {
+      display: grid;
+      gap: 12px;
+      grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+      align-items: end;
+    }
+
+    .field-wrap {
+      padding: 18px;
+      border-bottom: 1px solid var(--line);
+    }
+
+    .legend {
+      display: flex;
+      gap: 14px;
+      flex-wrap: wrap;
+      margin-bottom: 10px;
+      font-size: 0.85rem;
+      color: var(--muted);
+    }
+
+    .legend span {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .swatch {
+      width: 11px;
+      height: 11px;
+      border-radius: 999px;
+      border: 1px solid rgba(0,0,0,0.25);
+    }
+
+    .field-container {
+      position: relative;
+      width: 100%;
+      max-width: 900px;
+      margin: 0 auto;
+      border: 1px solid #d6cdbf;
+      border-radius: 12px;
+      overflow: hidden;
+      cursor: crosshair;
+      user-select: none;
+      background: #dbe6ce;
+    }
+
+    #fieldImage {
+      width: 100%;
+      height: auto;
+      display: block;
+    }
+
+    .zone-overlay {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      z-index: 1;
+    }
+
+    .zone-overlay line {
+      stroke: rgba(255, 255, 255, 0.58);
+      stroke-width: 0.22;
+    }
+
+    .dot {
+      position: absolute;
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      border: 1px solid rgba(0, 0, 0, 0.4);
+      transform: translate(-50%, -50%);
+      pointer-events: auto;
+      cursor: pointer;
+      box-shadow: 0 0 0 2px rgba(255,255,255,0.65);
+    }
+
+    .pending-dot {
+      position: absolute;
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      border: 2px dashed #111827;
+      background: rgba(245, 158, 11, 0.35);
+      transform: translate(-50%, -50%);
+      pointer-events: none;
+      box-shadow: 0 0 0 2px rgba(255,255,255,0.8);
+    }
+
+    .summary {
+      padding: 16px 20px 20px;
+    }
+
+    .summary-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-bottom: 10px;
+    }
+
+    .summary-actions {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+
+    .summary-head strong {
+      font-size: 1rem;
+    }
+
+    .zone-stats {
+      margin-bottom: 10px;
+      padding: 8px 10px;
+      border: 1px solid #e5e7eb;
+      border-radius: 10px;
+      background: #f8fafc;
+      font-size: 0.9rem;
+      color: #374151;
+    }
+
+    .table-wrap {
+      width: 100%;
+      overflow-x: auto;
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      background: #fff;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      min-width: 920px;
+    }
+
+    th, td {
+      border-bottom: 1px solid #e5e7eb;
+      padding: 10px;
+      text-align: left;
+      font-size: 0.9rem;
+      white-space: nowrap;
+    }
+
+    th {
+      background: #f8fafc;
+      font-size: 0.8rem;
+      text-transform: uppercase;
+      letter-spacing: 0.35px;
+      color: #374151;
+    }
+
+    tr:last-child td { border-bottom: none; }
+
+    .muted {
+      color: var(--muted);
+      font-size: 0.85rem;
+      margin-top: 8px;
+    }
+
+    @media (max-width: 640px) {
+      body { padding: 12px; }
+      .section, .summary, .header { padding-left: 12px; padding-right: 12px; }
+      .field-wrap { padding: 12px; }
+      .summary-actions { width: 100%; }
+      .summary-actions button { flex: 1; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <div class="header">
+      <h1>Baseball Spray Chart Tool</h1>
+    </div>
+
+    <div class="section">
+      <h2>Game Info</h2>
+      <div class="controls-grid">
+        <div>
+          <label for="gameDateInput">Game Date</label>
+          <input id="gameDateInput" type="date" />
+        </div>
+        <div>
+          <label for="opponentInput">Opponent</label>
+          <input id="opponentInput" type="text" placeholder="e.g., Dodgers" />
+        </div>
+        <div>
+          <label>&nbsp;</label>
+          <button id="startNewGameBtn" type="button">Start New Game</button>
+        </div>
+      </div>
+      <div id="gameStatusLabel" class="muted">No active game. Enter date and opponent, then click Start New Game.</div>
+    </div>
+
+    <div class="section">
+      <h2>Manage Players</h2>
+      <div class="controls-grid controls-grid--narrow">
+        <div>
+          <label for="playerNameInput">Player Name</label>
+          <input id="playerNameInput" type="text" placeholder="Enter name" />
+        </div>
+        <div>
+          <label for="playerNumberInput">Jersey #</label>
+          <input id="playerNumberInput" type="text" placeholder="e.g., 27" />
+        </div>
+        <div>
+          <label for="playerHandednessInput">Handedness</label>
+          <select id="playerHandednessInput">
+            <option value="R">R</option>
+            <option value="L">L</option>
+          </select>
+        </div>
+        <div>
+          <label>&nbsp;</label>
+          <button id="addPlayerBtn" type="button">Add Player</button>
+        </div>
+      </div>
+      <ul id="playerList" class="player-list"></ul>
+    </div>
+
+    <div class="section">
+      <h2>Log Hit</h2>
+      <div class="controls-grid">
+        <div>
+          <label for="playerSelect">Select Player</label>
+          <select id="playerSelect"></select>
+        </div>
+
+        <div>
+          <label for="hitTypeSelect">Hit Type</label>
+          <select id="hitTypeSelect">
+            <option>Ground Ball</option>
+            <option>Line Drive</option>
+            <option>Fly Ball</option>
+            <option>Pop Up</option>
+            <option>Strikeout</option>
+          </select>
+        </div>
+        <div>
+          <label for="hitResultSelect">Result</label>
+          <select id="hitResultSelect">
+            <option>Single</option>
+            <option>Double</option>
+            <option>Triple</option>
+            <option>Home Run</option>
+            <option>In-Play Out</option>
+            <option>Reach on Error</option>
+            <option>Fielder's Choice</option>
+            <option>Sac Fly</option>
+            <option>Sac Bunt</option>
+            <option>Strikeout</option>
+            <option>Walk</option>
+            <option>Hit By Pitch</option>
+            <option>Catcher Interference</option>
+          </select>
+        </div>
+        <div>
+          <label>&nbsp;</label>
+          <div class="inline-row">
+            <button id="clearLocationBtn" type="button">Clear Location</button>
+            <button id="recordAbBtn" type="button">Record AB</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="section">
+      <h2>Filters</h2>
+      <div class="filters-row">
+        <div>
+          <label for="filterPlayerSelect">Player Filter</label>
+          <select id="filterPlayerSelect"></select>
+        </div>
+        <div>
+          <label for="filterGameSelect">Game Filter</label>
+          <select id="filterGameSelect"></select>
+        </div>
+        <div>
+          <label for="filterHitTypeSelect">Hit Type Filter</label>
+          <select id="filterHitTypeSelect">
+            <option value="all">All Hit Types</option>
+            <option value="Ground Ball">Ground Ball</option>
+            <option value="Line Drive">Line Drive</option>
+            <option value="Fly Ball">Fly Ball</option>
+            <option value="Pop Up">Pop Up</option>
+            <option value="Strikeout">Strikeout</option>
+          </select>
+        </div>
+        <div>
+          <label>&nbsp;</label>
+          <button id="showAllHitsBtn" type="button">Show All Hits</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="field-wrap">
+      <div class="legend">
+        <span><i class="swatch" style="background: var(--gb)"></i>Ground Ball</span>
+        <span><i class="swatch" style="background: var(--ld)"></i>Line Drive</span>
+        <span><i class="swatch" style="background: var(--fb)"></i>Fly Ball</span>
+        <span><i class="swatch" style="background: var(--pu)"></i>Pop Up</span>
+        <span><i class="swatch" style="background: rgba(255,255,255,0.2); border-color: rgba(255,255,255,0.8)"></i>Pull / Center / Opposite zones</span>
+      </div>
+
+      <div id="fieldContainer" class="field-container" title="Click to record hit location">
+        <img
+          id="fieldImage"
+          alt="Baseball field"
+          src="data:image/svg+xml;utf8,<?xml version='1.0' encoding='UTF-8'?>
+<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 900 700'>
+  <defs>
+    <linearGradient id='grass' x1='0' y1='0' x2='0' y2='1'>
+      <stop offset='0%' stop-color='%2365a30d'/>
+      <stop offset='100%' stop-color='%234d7c0f'/>
+    </linearGradient>
+    <linearGradient id='dirt' x1='0' y1='0' x2='0' y2='1'>
+      <stop offset='0%' stop-color='%23c8996a'/>
+      <stop offset='100%' stop-color='%23a4703f'/>
+    </linearGradient>
+  </defs>
+  <rect width='900' height='700' fill='url(%23grass)'/>
+  <path d='M450 590 L80 220 Q450 -140 820 220 Z' fill='url(%23dirt)' opacity='0.9'/>
+  <path d='M450 575 L125 245 Q450 -100 775 245 Z' fill='url(%23grass)'/>
+  <path d='M450 590 L230 370 Q450 140 670 370 Z' fill='url(%23dirt)' opacity='0.95'/>
+  <circle cx='450' cy='430' r='62' fill='url(%23grass)' stroke='%23f3f4f6' stroke-width='2'/>
+  <line x1='450' y1='590' x2='125' y2='245' stroke='%23f3f4f6' stroke-width='3'/>
+  <line x1='450' y1='590' x2='775' y2='245' stroke='%23f3f4f6' stroke-width='3'/>
+  <rect x='440' y='580' width='20' height='20' fill='%23fff' transform='rotate(45 450 590)'/>
+  <rect x='317' y='468' width='18' height='18' fill='%23fff' transform='rotate(45 326 477)'/>
+  <rect x='565' y='468' width='18' height='18' fill='%23fff' transform='rotate(45 574 477)'/>
+  <rect x='440' y='345' width='18' height='18' fill='%23fff' transform='rotate(45 449 354)'/>
+  <circle cx='450' cy='430' r='8' fill='%23fff'/>
+  <circle cx='450' cy='590' r='6' fill='%23fff'/>
+</svg>"
+        />
+        <svg class="zone-overlay" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+          <line x1="50" y1="84.2857" x2="28.5" y2="0"></line>
+          <line x1="50" y1="84.2857" x2="71.5" y2="0"></line>
+        </svg>
+      </div>
+      <div id="locationStatus" class="muted">Click field to set hit location, then click Record AB.</div>
+    </div>
+
+    <div class="summary">
+      <div class="summary-head">
+        <strong id="totalHitsLabel">Total hits recorded: 0</strong>
+        <div class="summary-actions">
+          <button id="undoLastHitBtn" type="button" disabled>Undo Last Hit</button>
+          <button id="exportCsvBtn" type="button">Export Hits CSV</button>
+        </div>
+      </div>
+
+      <div id="zoneStats" class="zone-stats">PA: 0 | AB: 0 | BIP: 0 | Pull(BIP): 0.0% | Center(BIP): 0.0% | Opposite(BIP): 0.0%</div>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Player</th>
+              <th>#</th>
+              <th>Hand</th>
+              <th>PA</th>
+              <th>AB</th>
+              <th>BIP</th>
+              <th>Total Hits</th>
+              <th>Ground Ball %</th>
+              <th>Line Drive %</th>
+              <th>Fly Ball %</th>
+              <th>Pop Up %</th>
+              <th>Pull % (BIP)</th>
+              <th>Center % (BIP)</th>
+              <th>Opposite % (BIP)</th>
+              <th>Pull % (AB)</th>
+              <th>Center % (AB)</th>
+              <th>Opposite % (AB)</th>
+              <th>1B % (PA)</th>
+              <th>2B % (PA)</th>
+              <th>3B % (PA)</th>
+              <th>HR % (PA)</th>
+              <th>K % (PA)</th>
+              <th>BB % (PA)</th>
+              <th>HBP % (PA)</th>
+              <th>Out % (PA)</th>
+            </tr>
+          </thead>
+          <tbody id="summaryBody">
+            <tr>
+              <td colspan="25" style="text-align:center;color:#6b7280;">No events recorded yet.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="section">
+      <h2>Game Controls</h2>
+      <div class="controls-grid controls-grid--narrow">
+        <div>
+          <label>&nbsp;</label>
+          <button id="endGameBtn" type="button">End Game</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const gameDateInput = document.getElementById("gameDateInput");
+    const opponentInput = document.getElementById("opponentInput");
+    const startNewGameBtn = document.getElementById("startNewGameBtn");
+    const gameStatusLabel = document.getElementById("gameStatusLabel");
+
+    const playerNameInput = document.getElementById("playerNameInput");
+    const playerNumberInput = document.getElementById("playerNumberInput");
+    const playerHandednessInput = document.getElementById("playerHandednessInput");
+    const addPlayerBtn = document.getElementById("addPlayerBtn");
+    const playerList = document.getElementById("playerList");
+
+    const playerSelect = document.getElementById("playerSelect");
+    const hitTypeSelect = document.getElementById("hitTypeSelect");
+    const hitResultSelect = document.getElementById("hitResultSelect");
+    const clearLocationBtn = document.getElementById("clearLocationBtn");
+    const recordAbBtn = document.getElementById("recordAbBtn");
+
+    const filterPlayerSelect = document.getElementById("filterPlayerSelect");
+    const filterGameSelect = document.getElementById("filterGameSelect");
+    const filterHitTypeSelect = document.getElementById("filterHitTypeSelect");
+    const showAllHitsBtn = document.getElementById("showAllHitsBtn");
+
+    const fieldContainer = document.getElementById("fieldContainer");
+    const fieldImage = document.getElementById("fieldImage");
+    const locationStatus = document.getElementById("locationStatus");
+
+    const totalHitsLabel = document.getElementById("totalHitsLabel");
+    const zoneStats = document.getElementById("zoneStats");
+    const summaryBody = document.getElementById("summaryBody");
+    const undoLastHitBtn = document.getElementById("undoLastHitBtn");
+    const exportCsvBtn = document.getElementById("exportCsvBtn");
+    const endGameBtn = document.getElementById("endGameBtn");
+
+    const hits = [];
+    const paEvents = [];
+    const games = [];
+    const players = [];
+    const STORAGE_KEY = "spray_chart_state_v2";
+
+    let nextHitId = 1;
+    let nextPaEventId = 1;
+    let nextGameId = 1;
+    let nextPlayerId = 1;
+    let activeGameKey = null;
+    let pendingLocation = null;
+
+    const typeColors = {
+      "Ground Ball": getComputedStyle(document.documentElement).getPropertyValue("--gb").trim(),
+      "Line Drive": getComputedStyle(document.documentElement).getPropertyValue("--ld").trim(),
+      "Fly Ball": getComputedStyle(document.documentElement).getPropertyValue("--fb").trim(),
+      "Pop Up": getComputedStyle(document.documentElement).getPropertyValue("--pu").trim(),
+      "Strikeout": "#6b7280"
+    };
+
+    const ZONE_GEOMETRY = {
+      homeX: 50,
+      homeY: 84.2857,
+      leftFoulX: 13.8889,
+      leftFoulY: 35,
+      rightFoulX: 86.1111,
+      rightFoulY: 35
+    };
+
+    const RESULT_META = {
+      "Single": { isPA: true, isAB: true, isBIP: true, category: "Single" },
+      "Double": { isPA: true, isAB: true, isBIP: true, category: "Double" },
+      "Triple": { isPA: true, isAB: true, isBIP: true, category: "Triple" },
+      "Home Run": { isPA: true, isAB: true, isBIP: true, category: "Home Run" },
+      "In-Play Out": { isPA: true, isAB: true, isBIP: true, category: "Out" },
+      "Reach on Error": { isPA: true, isAB: true, isBIP: true, category: "Reach on Error" },
+      "Fielder's Choice": { isPA: true, isAB: true, isBIP: true, category: "Out" },
+      "Sac Fly": { isPA: true, isAB: false, isBIP: true, category: "Out" },
+      "Sac Bunt": { isPA: true, isAB: false, isBIP: true, category: "Out" },
+      "Strikeout": { isPA: true, isAB: true, isBIP: false, category: "Strikeout" },
+      "Walk": { isPA: true, isAB: false, isBIP: false, category: "Walk" },
+      "Hit By Pitch": { isPA: true, isAB: false, isBIP: false, category: "Hit By Pitch" },
+      "Catcher Interference": { isPA: true, isAB: false, isBIP: false, category: "Other" }
+    };
+
+    function formatGameLabel(gameDate, opponent) {
+      return `${gameDate} vs ${opponent}`;
+    }
+
+    function gameKey(gameDate, opponent) {
+      return `${gameDate}__${String(opponent).trim().toLowerCase()}`;
+    }
+
+    function pct(numerator, denominator) {
+      if (!denominator) return "0.0%";
+      return ((numerator / denominator) * 100).toFixed(1) + "%";
+    }
+
+    function setArrayContents(target, source) {
+      target.length = 0;
+      for (const item of source) target.push(item);
+    }
+
+    function getNextIdFromArray(arr) {
+      const maxId = arr.reduce((max, item) => {
+        const id = Number(item.id);
+        return Number.isFinite(id) ? Math.max(max, id) : max;
+      }, 0);
+      return maxId + 1;
+    }
+
+    function saveState() {
+      try {
+        const state = {
+          players,
+          games,
+          hits,
+          paEvents,
+          nextHitId,
+          nextPaEventId,
+          nextGameId,
+          nextPlayerId,
+          ui: {
+            gameDate: gameDateInput.value,
+            opponent: opponentInput.value,
+            selectedPlayerId: playerSelect.value,
+            selectedHitType: hitTypeSelect.value,
+            selectedHitResult: hitResultSelect.value,
+            filterPlayer: filterPlayerSelect.value,
+            filterGame: filterGameSelect.value,
+            filterHitType: filterHitTypeSelect.value,
+            activeGameKey,
+            pendingLocation
+          }
+        };
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch (_) {
+        // Ignore storage errors to keep the app usable in restricted environments.
+      }
+    }
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY) || localStorage.getItem("spray_chart_state_v1");
+        if (!raw) return null;
+
+        const parsed = JSON.parse(raw);
+        if (!parsed || typeof parsed !== "object") return null;
+
+        const loadedPlayers = Array.isArray(parsed.players) ? parsed.players : [];
+        const loadedGames = Array.isArray(parsed.games) ? parsed.games : [];
+        const loadedHits = Array.isArray(parsed.hits) ? parsed.hits : [];
+        const loadedPaEvents = Array.isArray(parsed.paEvents) ? parsed.paEvents : [];
+
+        setArrayContents(players, loadedPlayers);
+        setArrayContents(games, loadedGames);
+        setArrayContents(hits, loadedHits);
+        setArrayContents(paEvents, loadedPaEvents);
+
+        nextPlayerId = Number.isFinite(parsed.nextPlayerId) && parsed.nextPlayerId > 0
+          ? parsed.nextPlayerId
+          : getNextIdFromArray(players);
+        nextGameId = Number.isFinite(parsed.nextGameId) && parsed.nextGameId > 0
+          ? parsed.nextGameId
+          : getNextIdFromArray(games);
+        nextHitId = Number.isFinite(parsed.nextHitId) && parsed.nextHitId > 0
+          ? parsed.nextHitId
+          : getNextIdFromArray(hits);
+        nextPaEventId = Number.isFinite(parsed.nextPaEventId) && parsed.nextPaEventId > 0
+          ? parsed.nextPaEventId
+          : getNextIdFromArray(paEvents);
+
+        return parsed.ui && typeof parsed.ui === "object" ? parsed.ui : {};
+      } catch (_) {
+        return null;
+      }
+    }
+
+    function todayIsoDate() {
+      const now = new Date();
+      const tzOffsetMs = now.getTimezoneOffset() * 60000;
+      return new Date(now.getTime() - tzOffsetMs).toISOString().slice(0, 10);
+    }
+
+    function addGame(gameDate, opponent) {
+      const trimmedOpponent = opponent.trim();
+      if (!gameDate || !trimmedOpponent) return null;
+
+      const key = gameKey(gameDate, trimmedOpponent);
+      const existing = games.find(g => g.key === key);
+      if (existing) return existing;
+
+      const game = {
+        id: nextGameId++,
+        gameDate,
+        opponent: trimmedOpponent,
+        key,
+        label: formatGameLabel(gameDate, trimmedOpponent)
+      };
+      games.push(game);
+      return game;
+    }
+
+    function addPlayer(name, jerseyNumber, handedness) {
+      const cleanName = String(name).trim();
+      const cleanNum = String(jerseyNumber).trim();
+      const cleanHand = handedness === "L" ? "L" : "R";
+
+      if (!cleanName || !cleanNum) return null;
+
+      const exists = players.find(
+        p => p.name.toLowerCase() === cleanName.toLowerCase() && p.jerseyNumber === cleanNum
+      );
+      if (exists) return exists;
+
+      const player = {
+        id: nextPlayerId++,
+        name: cleanName,
+        jerseyNumber: cleanNum,
+        handedness: cleanHand
+      };
+      players.push(player);
+      return player;
+    }
+
+    function getPlayerById(playerId) {
+      return players.find(p => p.id === playerId) || null;
+    }
+
+    function renderPlayerManagerList() {
+      if (players.length === 0) {
+        playerList.innerHTML = "<li>No players added yet.</li>";
+        return;
+      }
+      playerList.innerHTML = players
+        .map(p => `<li>${p.name} (#${p.jerseyNumber}, ${p.handedness})</li>`)
+        .join("");
+    }
+
+    function syncPlayerSelects() {
+      const prevLogValue = playerSelect.value;
+      const prevFilterValue = filterPlayerSelect.value;
+
+      playerSelect.innerHTML = players
+        .map(p => `<option value="${p.id}">${p.name} (#${p.jerseyNumber}, ${p.handedness})</option>`)
+        .join("");
+
+      filterPlayerSelect.innerHTML = [
+        '<option value="all">All Players</option>',
+        ...players.map(p => `<option value="${p.id}">${p.name} (#${p.jerseyNumber})</option>`)
+      ].join("");
+
+      if (prevLogValue && players.some(p => String(p.id) === prevLogValue)) {
+        playerSelect.value = prevLogValue;
+      }
+      if (!playerSelect.value && players.length > 0) {
+        playerSelect.value = String(players[0].id);
+      }
+
+      if (prevFilterValue && (prevFilterValue === "all" || players.some(p => String(p.id) === prevFilterValue))) {
+        filterPlayerSelect.value = prevFilterValue;
+      } else {
+        filterPlayerSelect.value = "all";
+      }
+    }
+
+    function collectGameOptions() {
+      const seen = new Set();
+      const options = [];
+
+      for (const g of games) {
+        if (seen.has(g.key)) continue;
+        seen.add(g.key);
+        options.push({ key: g.key, label: g.label });
+      }
+
+      for (const h of hits) {
+        const key = gameKey(h.gameDate, h.opponent);
+        if (seen.has(key)) continue;
+        seen.add(key);
+        options.push({ key, label: formatGameLabel(h.gameDate, h.opponent) });
+      }
+
+      for (const e of paEvents) {
+        const key = gameKey(e.gameDate, e.opponent);
+        if (seen.has(key)) continue;
+        seen.add(key);
+        options.push({ key, label: formatGameLabel(e.gameDate, e.opponent) });
+      }
+
+      options.sort((a, b) => b.label.localeCompare(a.label));
+      return options;
+    }
+
+    function syncGameFilterSelect() {
+      const prevValue = filterGameSelect.value;
+      const options = collectGameOptions();
+
+      filterGameSelect.innerHTML = [
+        '<option value="all">All Games</option>',
+        ...options.map(g => `<option value="${g.key}">${g.label}</option>`)
+      ].join("");
+
+      if (prevValue && (prevValue === "all" || options.some(g => g.key === prevValue))) {
+        filterGameSelect.value = prevValue;
+      } else {
+        filterGameSelect.value = "all";
+      }
+    }
+
+    function getHitZone(xPct, handedness) {
+      const {
+        homeX, homeY, leftFoulX, leftFoulY, rightFoulX, rightFoulY
+      } = ZONE_GEOMETRY;
+
+      const leftAngle = Math.atan2(leftFoulY - homeY, leftFoulX - homeX);
+      const rightAngle = Math.atan2(rightFoulY - homeY, rightFoulX - homeX);
+      const hitAngle = Math.atan2(yPct - homeY, xPct - homeX);
+
+      const totalSpan = rightAngle - leftAngle;
+      const sectionSpan = totalSpan / 3;
+      let sectionIndex = Math.floor((hitAngle - leftAngle) / sectionSpan);
+
+      if (sectionIndex < 0) sectionIndex = 0;
+      if (sectionIndex > 2) sectionIndex = 2;
+
+      if (handedness === "L") {
+        if (sectionIndex === 2) return "Pull";
+        if (sectionIndex === 0) return "Opposite";
+        return "Center";
+      }
+
+      if (sectionIndex === 0) return "Pull";
+      if (sectionIndex === 2) return "Opposite";
+      return "Center";
+    }
+
+    function getResultInfo(result) {
+      return RESULT_META[result] || { isPA: true, isAB: false, isBIP: false, category: "Other" };
+    }
+
+    function getActiveGame() {
+      if (!activeGameKey) return null;
+      return games.find(g => g.key === activeGameKey) || null;
+    }
+
+    function updateGameUi() {
+      const active = getActiveGame();
+      const gameActive = Boolean(active);
+      gameDateInput.disabled = gameActive;
+      opponentInput.disabled = gameActive;
+      startNewGameBtn.disabled = gameActive;
+      recordAbBtn.disabled = !gameActive;
+      endGameBtn.disabled = !gameActive;
+
+      if (gameActive) {
+        gameDateInput.value = active.gameDate;
+        opponentInput.value = active.opponent;
+        gameStatusLabel.textContent = `Active game: ${active.label}`;
+      } else {
+        gameStatusLabel.textContent = "No active game. Enter date and opponent, then click Start New Game.";
+      }
+    }
+
+    function drawPendingLocation() {
+      const existing = fieldContainer.querySelector(".pending-dot");
+      if (existing) existing.remove();
+      if (!pendingLocation) {
+        locationStatus.textContent = "Click field to set hit location, then click Record AB.";
+        return;
+      }
+
+      const marker = document.createElement("div");
+      marker.className = "pending-dot";
+      marker.style.left = pendingLocation.xPct + "%";
+      marker.style.top = pendingLocation.yPct + "%";
+      fieldContainer.appendChild(marker);
+      locationStatus.textContent = `Pending location set at (${pendingLocation.x.toFixed(1)}, ${pendingLocation.y.toFixed(1)}). Click Record AB to save.`;
+    }
+
+    function getFilteredHits() {
+      const playerFilter = filterPlayerSelect.value;
+      const gameFilter = filterGameSelect.value;
+      const hitTypeFilter = filterHitTypeSelect.value;
+
+      return hits.filter(hit => {
+        if (playerFilter !== "all" && String(hit.playerId) !== playerFilter) return false;
+        if (gameFilter !== "all" && gameKey(hit.gameDate, hit.opponent) !== gameFilter) return false;
+        if (hitTypeFilter !== "all" && hit.hitType !== hitTypeFilter) return false;
+        return true;
+      });
+    }
+
+    function getFilteredPaEvents() {
+      const playerFilter = filterPlayerSelect.value;
+      const gameFilter = filterGameSelect.value;
+
+      return paEvents.filter(event => {
+        if (playerFilter !== "all" && String(event.playerId) !== playerFilter) return false;
+        if (gameFilter !== "all" && gameKey(event.gameDate, event.opponent) !== gameFilter) return false;
+        return true;
+      });
+    }
+
+    function drawDots(filteredHits) {
+      for (const el of fieldContainer.querySelectorAll(".dot")) {
+        el.remove();
+      }
+      // Logged hits are intentionally not drawn on the field.
+      // The field only shows a temporary pending location marker before Record AB.
+    }
+
+    function updateZoneSummary(filteredHits, filteredPaEvents) {
+      const totals = { Pull: 0, Center: 0, Opposite: 0 };
+      for (const hit of filteredHits) {
+        totals[hit.zone] += 1;
+      }
+
+      let pa = 0;
+      let ab = 0;
+      for (const event of filteredPaEvents) {
+        if (event.isPA) pa += 1;
+        if (event.isAB) ab += 1;
+      }
+
+      zoneStats.textContent = `PA: ${pa} | AB: ${ab} | BIP: ${filteredHits.length} | Pull(BIP): ${pct(totals.Pull, filteredHits.length)} | Center(BIP): ${pct(totals.Center, filteredHits.length)} | Opposite(BIP): ${pct(totals.Opposite, filteredHits.length)}`;
+    }
+
+    function updateSummaryTable(filteredHits, filteredPaEvents) {
+      if (filteredHits.length === 0 && filteredPaEvents.length === 0) {
+        summaryBody.innerHTML = `
+          <tr>
+            <td colspan="25" style="text-align:center;color:#6b7280;">No events match the current filters.</td>
+          </tr>`;
+        return;
+      }
+
+      const byPlayer = {};
+      for (const hit of filteredHits) {
+        if (!byPlayer[hit.playerId]) {
+          byPlayer[hit.playerId] = {
+            name: hit.playerName,
+            jerseyNumber: hit.jerseyNumber,
+            handedness: hit.handedness,
+            pa: 0,
+            ab: 0,
+            bip: 0,
+            total: 0,
+            "Ground Ball": 0,
+            "Line Drive": 0,
+            "Fly Ball": 0,
+            "Pop Up": 0,
+            Pull: 0,
+            Center: 0,
+            Opposite: 0,
+            "Single": 0,
+            "Double": 0,
+            "Triple": 0,
+            "Home Run": 0,
+            "Strikeout": 0,
+            "Walk": 0,
+            "Hit By Pitch": 0,
+            "Out": 0
+          };
+        }
+
+        byPlayer[hit.playerId].bip += 1;
+        byPlayer[hit.playerId].total += 1;
+        byPlayer[hit.playerId][hit.hitType] += 1;
+        byPlayer[hit.playerId][hit.zone] += 1;
+      }
+
+      for (const event of filteredPaEvents) {
+        if (!byPlayer[event.playerId]) {
+          byPlayer[event.playerId] = {
+            name: event.playerName,
+            jerseyNumber: event.jerseyNumber,
+            handedness: event.handedness,
+            pa: 0,
+            ab: 0,
+            bip: 0,
+            total: 0,
+            "Ground Ball": 0,
+            "Line Drive": 0,
+            "Fly Ball": 0,
+            "Pop Up": 0,
+            Pull: 0,
+            Center: 0,
+            Opposite: 0,
+            "Single": 0,
+            "Double": 0,
+            "Triple": 0,
+            "Home Run": 0,
+            "Strikeout": 0,
+            "Walk": 0,
+            "Hit By Pitch": 0,
+            "Out": 0
+          };
+        }
+
+        if (event.isPA) byPlayer[event.playerId].pa += 1;
+        if (event.isAB) byPlayer[event.playerId].ab += 1;
+
+        const cat = event.category;
+        if (cat === "Single" || cat === "Double" || cat === "Triple" || cat === "Home Run" || cat === "Strikeout" || cat === "Walk" || cat === "Hit By Pitch" || cat === "Out") {
+          byPlayer[event.playerId][cat] += 1;
+        }
+      }
+
+      const rows = Object.values(byPlayer)
+        .sort((a, b) => b.pa - a.pa || b.total - a.total || a.name.localeCompare(b.name))
+        .map(stats => `
+          <tr>
+            <td>${stats.name}</td>
+            <td>${stats.jerseyNumber}</td>
+            <td>${stats.handedness}</td>
+            <td>${stats.pa}</td>
+            <td>${stats.ab}</td>
+            <td>${stats.bip}</td>
+            <td>${stats.total}</td>
+            <td>${pct(stats["Ground Ball"], stats.total)}</td>
+            <td>${pct(stats["Line Drive"], stats.total)}</td>
+            <td>${pct(stats["Fly Ball"], stats.total)}</td>
+            <td>${pct(stats["Pop Up"], stats.total)}</td>
+            <td>${pct(stats.Pull, stats.bip)}</td>
+            <td>${pct(stats.Center, stats.bip)}</td>
+            <td>${pct(stats.Opposite, stats.bip)}</td>
+            <td>${pct(stats.Pull, stats.ab)}</td>
+            <td>${pct(stats.Center, stats.ab)}</td>
+            <td>${pct(stats.Opposite, stats.ab)}</td>
+            <td>${pct(stats.Single, stats.pa)}</td>
+            <td>${pct(stats.Double, stats.pa)}</td>
+            <td>${pct(stats.Triple, stats.pa)}</td>
+            <td>${pct(stats["Home Run"], stats.pa)}</td>
+            <td>${pct(stats.Strikeout, stats.pa)}</td>
+            <td>${pct(stats.Walk, stats.pa)}</td>
+            <td>${pct(stats["Hit By Pitch"], stats.pa)}</td>
+            <td>${pct(stats.Out, stats.pa)}</td>
+          </tr>`)
+        .join("");
+
+      summaryBody.innerHTML = rows;
+    }
+
+    function render() {
+      syncGameFilterSelect();
+      const filteredHits = getFilteredHits();
+      const filteredPaEvents = getFilteredPaEvents();
+      drawDots(filteredHits);
+      drawPendingLocation();
+      updateGameUi();
+
+      totalHitsLabel.textContent = `Total hits recorded: ${hits.length} | Total PA logged: ${paEvents.length} | Showing hits: ${filteredHits.length}`;
+      undoLastHitBtn.disabled = paEvents.length === 0;
+      undoLastHitBtn.textContent = "Undo Last AB";
+
+      updateZoneSummary(filteredHits, filteredPaEvents);
+      updateSummaryTable(filteredHits, filteredPaEvents);
+      saveState();
+    }
+
+    function deleteHitById(hitId) {
+      const idx = hits.findIndex(h => h.id === hitId);
+      if (idx === -1) return;
+      hits.splice(idx, 1);
+      const paIdx = paEvents.findIndex(e => e.sourceHitId === hitId);
+      if (paIdx !== -1) paEvents.splice(paIdx, 1);
+      render();
+    }
+
+    function startNewGame() {
+      const gameDate = gameDateInput.value;
+      const opponent = opponentInput.value.trim();
+      if (!gameDate || !opponent) {
+        alert("Please enter both Game Date and Opponent before starting a game.");
+        return;
+      }
+      const game = addGame(gameDate, opponent);
+      activeGameKey = game ? game.key : null;
+      pendingLocation = null;
+      render();
+    }
+
+    function addPlayerFromInputs() {
+      const player = addPlayer(playerNameInput.value, playerNumberInput.value, playerHandednessInput.value);
+      if (!player) {
+        alert("Please enter player name and jersey number.");
+        return;
+      }
+
+      playerNameInput.value = "";
+      playerNumberInput.value = "";
+      playerHandednessInput.value = "R";
+
+      syncPlayerSelects();
+      renderPlayerManagerList();
+      render();
+    }
+
+    function setPendingLocationFromEvent(event) {
+      const active = getActiveGame();
+      if (!active) {
+        alert("Start a game first, then set hit location.");
+        return;
+      }
+
+      const rect = fieldImage.getBoundingClientRect();
+      const x = event.clientX - rect.left;
+      const y = event.clientY - rect.top;
+      if (x < 0 || y < 0 || x > rect.width || y > rect.height) return;
+
+      const xPct = (x / rect.width) * 100;
+      const yPct = (y / rect.height) * 100;
+      pendingLocation = {
+        x: Number(x.toFixed(2)),
+        y: Number(y.toFixed(2)),
+        xPct: Number(xPct.toFixed(4)),
+        yPct: Number(yPct.toFixed(4))
+      };
+      render();
+    }
+
+    function clearPendingLocation() {
+      pendingLocation = null;
+      render();
+    }
+
+    function resetLogHitFields() {
+      if (playerSelect.options.length > 0) playerSelect.selectedIndex = 0;
+      hitTypeSelect.value = "Ground Ball";
+      hitResultSelect.value = "Single";
+      pendingLocation = null;
+    }
+
+    function recordAtBat() {
+      if (players.length === 0) {
+        alert("Add at least one player before recording an AB.");
+        return;
+      }
+
+      const active = getActiveGame();
+      if (!active) {
+        alert("Start a game before recording an AB.");
+        return;
+      }
+
+      const playerId = Number(playerSelect.value);
+      const player = getPlayerById(playerId);
+      if (!player) {
+        alert("Please select a valid player.");
+        return;
+      }
+
+      const result = hitResultSelect.value;
+      const resultInfo = getResultInfo(result);
+      const hitType = hitTypeSelect.value;
+
+      if (resultInfo.isBIP && !pendingLocation) {
+        alert("Set a field location before recording a ball-in-play AB.");
+        return;
+      }
+      if (resultInfo.isBIP && hitType === "Strikeout") {
+        alert("Strikeout hit type cannot be used with a ball-in-play result.");
+        return;
+      }
+      if (!resultInfo.isBIP && pendingLocation) {
+        // No-contact events should not retain a stale map click.
+        pendingLocation = null;
+      }
+
+      const timestamp = new Date().toISOString();
+      let sourceHitId = null;
+
+      if (resultInfo.isBIP && pendingLocation) {
+        const zone = getHitZone(pendingLocation.xPct, player.handedness);
+        const hit = {
+          id: nextHitId++,
+          gameDate: active.gameDate,
+          opponent: active.opponent,
+          playerId: player.id,
+          playerName: player.name,
+          jerseyNumber: player.jerseyNumber,
+          handedness: player.handedness,
+          hitType,
+          result,
+          zone,
+          x: pendingLocation.x,
+          y: pendingLocation.y,
+          xPct: pendingLocation.xPct,
+          yPct: pendingLocation.yPct,
+          timestamp
+        };
+        hits.push(hit);
+        sourceHitId = hit.id;
+      }
+
+      paEvents.push({
+        id: nextPaEventId++,
+        sourceHitId,
+        gameDate: active.gameDate,
+        opponent: active.opponent,
+        playerId: player.id,
+        playerName: player.name,
+        jerseyNumber: player.jerseyNumber,
+        handedness: player.handedness,
+        result,
+        category: resultInfo.category,
+        isPA: resultInfo.isPA,
+        isAB: resultInfo.isAB,
+        isBIP: resultInfo.isBIP,
+        timestamp
+      });
+
+      resetLogHitFields();
+      render();
+    }
+
+    function endGame() {
+      activeGameKey = null;
+      pendingLocation = null;
+      gameDateInput.value = todayIsoDate();
+      opponentInput.value = "";
+      render();
+    }
+
+    function undoLastAb() {
+      if (paEvents.length === 0) return;
+      const removedEvent = paEvents.pop();
+      if (removedEvent && removedEvent.sourceHitId != null) {
+        const hitIdx = hits.findIndex(h => h.id === removedEvent.sourceHitId);
+        if (hitIdx !== -1) hits.splice(hitIdx, 1);
+      }
+      render();
+    }
+
+    function toCsvValue(value) {
+      const str = String(value ?? "");
+      return /[",\n]/.test(str) ? `"${str.replace(/"/g, '""')}"` : str;
+    }
+
+    function exportHitsCsv() {
+      const header = [
+        "game_date",
+        "opponent",
+        "player_name",
+        "jersey_number",
+        "handedness",
+        "hit_type",
+        "result",
+        "zone",
+        "x",
+        "y",
+        "x_pct",
+        "y_pct",
+        "timestamp"
+      ];
+
+      const rows = hits.map(h => [
+        h.gameDate,
+        h.opponent,
+        h.playerName,
+        h.jerseyNumber,
+        h.handedness,
+        h.hitType,
+        h.result,
+        h.zone,
+        h.x,
+        h.y,
+        h.xPct,
+        h.yPct,
+        h.timestamp
+      ]);
+
+      const csv = [header, ...rows]
+        .map(row => row.map(toCsvValue).join(","))
+        .join("\n");
+
+      const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `spray-chart-hits-${new Date().toISOString().slice(0, 10)}.csv`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+    }
+
+    function resetAllFilters() {
+      filterPlayerSelect.value = "all";
+      filterGameSelect.value = "all";
+      filterHitTypeSelect.value = "all";
+      render();
+    }
+
+    function applyLoadedUi(ui) {
+      if (!ui || typeof ui !== "object") return;
+
+      gameDateInput.value = ui.gameDate || todayIsoDate();
+      opponentInput.value = ui.opponent || "";
+
+      if (ui.selectedHitType && [...hitTypeSelect.options].some(o => o.value === ui.selectedHitType)) {
+        hitTypeSelect.value = ui.selectedHitType;
+      }
+      if (ui.selectedHitResult && [...hitResultSelect.options].some(o => o.value === ui.selectedHitResult)) {
+        hitResultSelect.value = ui.selectedHitResult;
+      }
+
+      if (ui.selectedPlayerId && [...playerSelect.options].some(o => o.value === String(ui.selectedPlayerId))) {
+        playerSelect.value = String(ui.selectedPlayerId);
+      }
+
+      if (ui.filterPlayer && [...filterPlayerSelect.options].some(o => o.value === String(ui.filterPlayer))) {
+        filterPlayerSelect.value = String(ui.filterPlayer);
+      } else {
+        filterPlayerSelect.value = "all";
+      }
+
+      if (ui.filterHitType && [...filterHitTypeSelect.options].some(o => o.value === ui.filterHitType)) {
+        filterHitTypeSelect.value = ui.filterHitType;
+      } else {
+        filterHitTypeSelect.value = "all";
+      }
+
+      if (ui.activeGameKey && games.some(g => g.key === ui.activeGameKey)) {
+        activeGameKey = ui.activeGameKey;
+      } else {
+        activeGameKey = null;
+      }
+
+      if (ui.pendingLocation && typeof ui.pendingLocation === "object") {
+        const p = ui.pendingLocation;
+        const valid = Number.isFinite(p.x) && Number.isFinite(p.y) && Number.isFinite(p.xPct) && Number.isFinite(p.yPct);
+        pendingLocation = valid ? {
+          x: Number(p.x),
+          y: Number(p.y),
+          xPct: Number(p.xPct),
+          yPct: Number(p.yPct)
+        } : null;
+      } else {
+        pendingLocation = null;
+      }
+    }
+
+    startNewGameBtn.addEventListener("click", startNewGame);
+    addPlayerBtn.addEventListener("click", addPlayerFromInputs);
+    playerNameInput.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") {
+        e.preventDefault();
+        addPlayerFromInputs();
+      }
+    });
+
+    fieldContainer.addEventListener("click", (e) => {
+      setPendingLocationFromEvent(e);
+    });
+
+    filterPlayerSelect.addEventListener("change", render);
+    filterGameSelect.addEventListener("change", render);
+    filterHitTypeSelect.addEventListener("change", render);
+    showAllHitsBtn.addEventListener("click", resetAllFilters);
+
+    undoLastHitBtn.addEventListener("click", undoLastAb);
+    exportCsvBtn.addEventListener("click", exportHitsCsv);
+    recordAbBtn.addEventListener("click", recordAtBat);
+    clearLocationBtn.addEventListener("click", clearPendingLocation);
+    endGameBtn.addEventListener("click", endGame);
+
+    const loadedUiState = loadState();
+    const hasLoadedState = loadedUiState !== null;
+
+    if (!hasLoadedState) {
+      gameDateInput.value = todayIsoDate();
+      opponentInput.value = "";
+      addPlayer("Aaron Judge", "99", "R");
+      addPlayer("Shohei Ohtani", "17", "L");
+      addPlayer("Mookie Betts", "50", "R");
+    }
+
+    syncPlayerSelects();
+    renderPlayerManagerList();
+    applyLoadedUi(loadedUiState);
+    render();
+
+    if (loadedUiState && loadedUiState.filterGame && [...filterGameSelect.options].some(o => o.value === loadedUiState.filterGame)) {
+      filterGameSelect.value = loadedUiState.filterGame;
+      render();
+    }
+  </script>
+</body>
+</html>
